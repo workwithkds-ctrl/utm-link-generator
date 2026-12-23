@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTM Link Generator</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14233b;--muted:#556580;--line:#c5cfdd;--btn:#1d4ed8;--src:#0f766e;--med:#9333ea;--cam:#b45309;--err:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1726;--card:#18233a;--ink:#e8eef8;--muted:#a3b1c9;--line:#35456a;--btn:#2563eb;--src:#5eead4;--med:#d8b4fe;--cam:#fcd34d;--err:#fca5a5}}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:600px;margin:auto}
+h1{margin:0 0 4px;font-size:1.9rem}
+p{margin:0 0 20px;color:var(--muted)}
+form,#result{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px}
+label{display:block;font-weight:600;margin-bottom:16px}
+input[type=text]{display:block;width:100%;margin-top:6px;padding:11px 12px;font:inherit;font-weight:400;color:var(--ink);background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c,var(--line));border-radius:8px}
+.check{font-weight:400;display:flex;gap:8px;align-items:center}
+button{font:inherit;font-weight:600;padding:11px 18px;border-radius:8px;border:1px solid var(--btn);background:var(--btn);color:#fff;cursor:pointer}
+button.plain{background:transparent;color:var(--ink);border-color:var(--line)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+#error{color:var(--err);margin:12px 0 0}
+#result{margin-top:16px}
+#output{font:0.95rem/1.7 ui-monospace,Consolas,monospace;word-break:break-all;margin-bottom:16px}
+#output .utm_source{color:var(--src);font-weight:700}
+#output .utm_medium{color:var(--med);font-weight:700}
+#output .utm_campaign{color:var(--cam);font-weight:700}
+#status{margin-left:10px;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>UTM link generator</h1>
+  <p>Add tracking tags to a link so your analytics shows where visitors came from.</p>
+
+  <form id="form" novalidate>
+    <label>Website URL
+      <input type="text" id="url" placeholder="https://yourwebsite.com/page" autocomplete="url">
+    </label>
+    <label>Campaign source (where the link is shared)
+      <input type="text" id="source" placeholder="linkedin" style="--c:var(--src)">
+    </label>
+    <label>Campaign medium (type of traffic)
+      <input type="text" id="medium" placeholder="social" style="--c:var(--med)">
+    </label>
+    <label>Campaign name
+      <input type="text" id="campaign" placeholder="january_webinar" style="--c:var(--cam)">
+    </label>
+    <label class="check"><input type="checkbox" id="clean" checked> Use lowercase and replace spaces with underscores</label>
+    <button type="submit">Generate link</button>
+    <button type="reset" class="plain">Clear</button>
+    <p id="error" role="alert"></p>
+  </form>
+
+  <section id="result" hidden>
+    <div id="output"></div>
+    <button type="button" id="copy">Copy link</button>
+    <span id="status" role="status"></span>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let finalLink = "";
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  $("error").textContent = "";
+  $("result").hidden = true;
+
+  let raw = $("url").value.trim();
+  const fields = { utm_source: "source", utm_medium: "medium", utm_campaign: "campaign" };
+
+  if (!raw || Object.values(fields).some(id => !$(id).value.trim())) {
+    $("error").textContent = "Fill in all four fields, then generate the link.";
+    return;
+  }
+  if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+
+  let url;
+  try {
+    url = new URL(raw);
+    if (!url.hostname.includes(".") || /\s/.test($("url").value.trim())) throw new Error();
+  } catch {
+    $("error").textContent = "Check the website URL. It should look like https://yourwebsite.com";
+    return;
+  }
+
+  for (const [key, id] of Object.entries(fields)) {
+    let value = $(id).value.trim();
+    if ($("clean").checked) value = value.toLowerCase().replace(/\s+/g, "_");
+    url.searchParams.set(key, value);
+  }
+  finalLink = url.href;
+
+  // Show the link with each tag in the same color as its field
+  const out = $("output");
+  out.textContent = "";
+  finalLink.split(/(utm_(?:source|medium|campaign)=[^&#]*)/).forEach(part => {
+    const span = document.createElement("span");
+    span.textContent = part;
+    const match = part.match(/^(utm_\w+)=/);
+    if (match) span.className = match[1];
+    out.appendChild(span);
+  });
+  $("status").textContent = "";
+  $("result").hidden = false;
+});
+
+$("form").addEventListener("reset", () => {
+  $("result").hidden = true;
+  $("error").textContent = "";
+});
+
+$("form").addEventListener("input", () => $("result").hidden = true);
+
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(finalLink);
+    $("status").textContent = "Link copied";
+  } catch {
+    getSelection().selectAllChildren($("output"));
+    $("status").textContent = "Press Ctrl+C (Cmd+C on Mac) to copy";
+  }
+});
+</script>
+</body>
+</html>
